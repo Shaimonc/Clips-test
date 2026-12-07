@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba de clip</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #9dffb0; font: 14px/1.4 monospace; overflow: hidden; }
+  iframe, video { width: 100%; height: 100%; border: 0; display: block; background: #000; }
+  #info { position: fixed; top: 6px; left: 6px; max-width: 80%; padding: 6px 8px; background: rgba(0,0,0,.75); white-space: pre-wrap; z-index: 9; }
+</style>
+</head>
+<body>
+<div id="info"></div>
+<div id="stage"></div>
+
+<script>
+// Uso:
+//   .../?clip=ID_DEL_CLIP            -> reproductor incrustado de Twitch
+//   .../?mp4=URL_DEL_MP4             -> prueba con la etiqueta <video>
+//   opciones: &muted=1  &debug=0  &parents=dominio1,dominio2
+var q = new URLSearchParams(location.search);
+var info = document.getElementById('info');
+var stage = document.getElementById('stage');
+var lines = [];
+
+function log(m) {
+  lines.push(m);
+  info.textContent = lines.join('\n');
+  console.log('[clip-test]', m);
+}
+if (q.get('debug') === '0') info.style.display = 'none';
+
+var clip = q.get('clip');
+var mp4 = q.get('mp4');
+var muted = q.get('muted') === '1';
+
+log('hostname: ' + location.hostname);
+
+if (mp4) {
+  var v = document.createElement('video');
+  v.src = mp4;
+  v.autoplay = true;
+  v.muted = muted;
+  v.controls = true;
+  v.playsInline = true;
+  v.addEventListener('error', function () {
+    var e = v.error;
+    log('VIDEO ERROR: codigo ' + (e ? e.code : '?') + ' ' + (e ? e.message : ''));
+  });
+  v.addEventListener('playing', function () { log('VIDEO reproduciendo'); });
+  v.addEventListener('loadedmetadata', function () { log('VIDEO metadatos OK (' + Math.round(v.duration) + 's)'); });
+  stage.appendChild(v);
+  log('Probando <video> con: ' + mp4.slice(0, 100));
+} else if (clip) {
+  var parents = [location.hostname];
+  (q.get('parents') || '').split(',').forEach(function (h) {
+    h = h.trim();
+    if (h && parents.indexOf(h) === -1) parents.push(h);
+  });
+  var url = 'https://clips.twitch.tv/embed?clip=' + encodeURIComponent(clip) +
+    parents.map(function (p) { return '&parent=' + encodeURIComponent(p); }).join('') +
+    '&autoplay=true&muted=' + (muted ? 'true' : 'false');
+  var f = document.createElement('iframe');
+  f.allow = 'autoplay; fullscreen';
+  f.allowFullscreen = true;
+  f.src = url;
+  stage.appendChild(f);
+  log('Clip: ' + clip);
+  log('parent: ' + parents.join(', '));
+} else {
+  log('Falta el parametro. Ejemplo: ?clip=ID_DEL_CLIP');
+}
+</script>
+</body>
+</html>
